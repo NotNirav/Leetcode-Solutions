@@ -21,17 +21,8 @@ public:
 
     bool isBalanced(TreeNode* root) {
         if(root==nullptr) return true;
-            TreeNode* p = root->left;
-            TreeNode* q = root->right;
-            if(maxDepth(p) - maxDepth(q) >= -1 && maxDepth(p) - maxDepth(q) <= 1){
-                    if(root->left != nullptr){
-                        if(!isBalanced(root->left)) return false;
-                    }
-                    if(root->right != nullptr){
-                        if(!isBalanced(root->right)) return false;
-                    }
-                }
-            else return false;
-      return true;
+            if(maxDepth(root->left) - maxDepth(root->right) < -1 || maxDepth(root->left) - maxDepth(root->right) > 1){
+                return false;}
+      return isBalanced(root->left) && isBalanced(root->right);
     }
 };
