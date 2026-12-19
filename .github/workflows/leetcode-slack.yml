@@ -2,6 +2,9 @@ name: LeetCode to Slack
 on:
   push:
     branches: [ main, master ]
+concurrency:
+  group: leetcode-slack-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   notify:
     runs-on: ubuntu-latest
@@ -16,13 +19,30 @@ jobs:
         run: |
           python3 - <<'EOF'
           import json, os, subprocess, urllib.request
-          diff = subprocess.check_output(["git", "diff", "--name-only", "HEAD~1", "HEAD"], text=True).splitlines()
-          folders = sorted({p.split("/")[0] for p in diff if "/" in p and not p.startswith(".")})
+
+          files = subprocess.check_output(
+              ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", os.environ["SHA"]],
+              text=True,
+          ).splitlines()
+
+          # Skip README-only LeetSync commits so you don't get double pings
+          non_readme = [f for f in files if not f.lower().endswith("readme.md")]
+          if not non_readme:
+              raise SystemExit(0)
+
+          folders = sorted({p.split("/")[0] for p in files if "/" in p and not p.startswith(".")})
           if not folders:
               raise SystemExit(0)
+
           commit_url = f"{os.environ['REPO_URL']}/commit/{os.environ['SHA']}"
           lines = "\n".join(f"• *{f}*" for f in folders)
           payload = {"text": f"Solved LeetCode (<{commit_url}|commit>)\n{lines}"}
-          req = urllib.request.Request(os.environ["SLACK_WEBHOOK_URL"], data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"}, method="POST")
+
+          req = urllib.request.Request(
+              os.environ["SLACK_WEBHOOK_URL"],
+              data=json.dumps(payload).encode(),
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
           urllib.request.urlopen(req, timeout=10)
           EOF
